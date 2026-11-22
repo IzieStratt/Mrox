@@ -239,6 +239,12 @@ Read by `test.ts` (defaults in brackets), with the Rust behaviour:
 `.env` also has `CHANNEL_TO_USE`, which `test.ts` never reads (only the dead `main.ts` did). `settings.json` is `{}`
 and is not read by either bot.
 
+## App manifest
+
+`app_manifest.yaml` (not code, nothing to port) adds the bot scopes `mpim:history` and `mpim:read`, and the user scope
+`search:read`. The user scope is what `SLACK_USER_TOKEN` needs for the status search; without that token the search is
+skipped, as in `test.ts`.
+
 ## State file: `confessions.json`
 
 A JSON array, written with `JSON.stringify(value, null, 2)` (two-space indent, no trailing newline), via
