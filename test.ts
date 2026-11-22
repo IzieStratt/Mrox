@@ -242,7 +242,7 @@ const FALLBACK_MESSAGES: Record<string, string | string[]> = {
   approved: ":yay: Your confession #{confessionID} got approved for <#{channel}>!{link}",
   meta_approved: ":meta: Your confession #{confessionID} got approved for <#{channel}>!{link}",
   unapproved: ":uuh: Your confession #{confessionID} was unapproved and the thread has been nuked.",
-  rejected: ":neocat_sad: Your confession #{confessionID} was denied.{reason}",
+  rejected: ":neocat_sad: Your confession #{confessionID} was denied.{reason}{link}",
   stupid_lines: [...STUPID_FALLBACK],
 };
 
@@ -476,6 +476,8 @@ async function sendRejection(id: string) {
     t("rejected", {
       confessionID: post.id,
       reason: reason ? `\n> Reason: ${reason}` : "",
+      // the rejection thread in #confessions-log, where the reviewer's reason lives
+      link: ` <${messageLink(Channel_Confession_Logs, post.pendingReject.statusTs)}|View the thread>`,
     })
   );
 }
