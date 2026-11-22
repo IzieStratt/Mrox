@@ -529,8 +529,8 @@ async function searchStatus(id: string): Promise<boolean> {
   }
 }
 
-// When tracking starts, Owl may already have posted the status (e.g. #41154 was approved 22
-// minutes before it was tracked). Look back through the logs for the newest status and apply it.
+// When tracking starts, Owl may already have posted the status (a confession can be approved
+// before anyone tracks it). Look back through the logs for the newest status and apply it.
 async function lookbackStatus(id: string) {
   if (await searchStatus(id)) return;
   try {
@@ -735,6 +735,10 @@ async function main() {
   ensureFiles();
   cleanup();
   resumePendingRejections();
+  // Catch statuses posted while the bot was down (or before tracking started)
+  for (const c of readConfessions()) {
+    if (!c.resolved && !c.pendingReject) void lookbackStatus(c.id);
+  }
   setInterval(() => cleanup(), 60 * 60 * 1000); // hourly cleanup
   await app.start();
   console.log("(test.ts) Bot is running...");
