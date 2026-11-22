@@ -6,6 +6,8 @@ import path from 'path';
 import yaml from 'js-yaml';
 
 const web = new WebClient(process.env.SLACK_BOT_TOKEN);
+// Optional user token with search:read (bot tokens can't search); used to look up old statuses
+const userWeb = process.env.SLACK_USER_TOKEN ? new WebClient(process.env.SLACK_USER_TOKEN) : undefined;
 
 // ---------------------------------------------------------------------------
 // Configuration (env overrides take priority, then these defaults)
@@ -20,6 +22,8 @@ const Channel_Meta = process.env.CHANNEL_META ?? "C0188CY57PZ";
 
 // Prox2 is now "Owl" (app_id A0C5L27PB9P, user_id U0C5Q89C2P4)
 const OWL_BOT_ID = process.env.OWL_BOT_ID ?? "B0C6JPG4W0G";
+const OWL_USER_ID = process.env.OWL_USER_ID ?? "U0C5Q89C2P4";
+const LOGS_CHANNEL_NAME = process.env.LOGS_CHANNEL_NAME ?? "confessions-log";
 
 const WORKSPACE_DOMAIN =
   process.env.WORKSPACE_DOMAIN ?? "hackclub.enterprise.slack.com";
@@ -475,7 +479,7 @@ async function sendRejection(id: string) {
     post.userId,
     t("rejected", {
       confessionID: post.id,
-      reason: reason ? `\n> Reason: ${reason}` : "",
+      reason: reason ? `\n> ${reason}` : "",
       // the rejection thread in #confessions-log, where the reviewer's reason lives
       link: ` <${messageLink(Channel_Confession_Logs, post.pendingReject.statusTs)}|View the thread>`,
     })
@@ -495,9 +499,40 @@ function resumePendingRejections() {
   }
 }
 
+// Search #confessions-log for Owl's newest status on `id`. Returns true if search answered
+// (found a status or definitely none); false means fall back to the history scan.
+async function searchStatus(id: string): Promise<boolean> {
+  if (!userWeb) return false;
+  try {
+    const res: any = await userWeb.search.messages({
+      query: `"#${id}" in:#${LOGS_CHANNEL_NAME}`,
+      sort: "timestamp",
+      sort_dir: "desc",
+      count: 20,
+    });
+    const match = (res.messages?.matches ?? []).find(
+      (m: any) =>
+        m.channel?.id === Channel_Confession_Logs &&
+        (m.bot_id === OWL_BOT_ID || m.user === OWL_USER_ID) &&
+        typeof m.text === "string" &&
+        extractId(m.text) === id &&
+        classify(m.text).kind !== "none"
+    );
+    // No hit may just be search lag, so only trust a positive result
+    if (!match) return false;
+    const post = findConfession(id);
+    if (post && !post.resolved && !post.pendingReject) await checkStatus(match.text, post, match.ts);
+    return true;
+  } catch (error) {
+    warn(`Status search failed for ${id}, scanning history instead:`, error);
+    return false;
+  }
+}
+
 // When tracking starts, Owl may already have posted the status (e.g. #41154 was approved 22
 // minutes before it was tracked). Look back through the logs for the newest status and apply it.
 async function lookbackStatus(id: string) {
+  if (await searchStatus(id)) return;
   try {
     let cursor: string | undefined;
     for (let page = 0; page < HISTORY_SCAN_LIMIT; page++) {
