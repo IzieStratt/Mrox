@@ -1,5 +1,6 @@
 name: build-mrox-rust
 
+# Builds rust/ on every push that touches it, and on demand.
 on:
   push:
     branches: [main]
