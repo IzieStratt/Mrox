@@ -186,6 +186,12 @@ impl Clock {
         Clock::Tokio { wall_ms: system_ms() as i64, origin: tokio::time::Instant::now() }
     }
 
+    /// A tokio-backed clock whose wall time starts at `wall_ms` (used by the parity replay, so fixture dates keep
+    /// their recorded age).
+    pub fn tokio_at(wall_ms: i64) -> Clock {
+        Clock::Tokio { wall_ms, origin: tokio::time::Instant::now() }
+    }
+
     /// Whole milliseconds since the epoch.
     pub fn now_ms(&self) -> f64 {
         match *self {

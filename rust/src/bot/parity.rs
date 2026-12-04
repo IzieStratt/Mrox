@@ -9,6 +9,9 @@ use regex_lite::Regex;
 use std::fs;
 use std::path::PathBuf;
 
+/// The wall-clock instant the fixture was recorded at (2026-11-22T02:16:43.606Z).
+const RECORDED_MS: i64 = 1_795_313_803_606;
+
 const FIXTURE: &str = include_str!("../../tests/parity/scenarios.json");
 
 /// `calls` grouped by method, each method's calls in order, methods in sorted order (the fixture recorder `canon`). Calls of
@@ -63,7 +66,7 @@ async fn run_scenario(sc: &Value, stupid: &[String]) -> Vec<String> {
         }
     }
     let msgs = Messages::load(&config);
-    let bot = Bot::with_clock(cfg, msgs, Store::new(&data_file), fake.clone(), Clock::tokio());
+    let bot = Bot::with_clock(cfg, msgs, Store::new(&data_file), fake.clone(), Clock::tokio_at(RECORDED_MS));
 
     let mut out = Vec::new();
     for step in sc["steps"].as_array().unwrap() {
