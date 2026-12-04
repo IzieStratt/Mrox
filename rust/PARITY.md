@@ -6,7 +6,7 @@ reviewer-only reason, `unrejected`, the status lookbacks, the search-first looku
 
 ## How parity is checked
 
-- **Replay fixture** (`tests/parity/scenarios.json`, made by `tests/parity/gen.mts`): the real `test.ts` runs under
+- **Replay fixture** (`tests/parity/scenarios.json`, recorded from the TypeScript bot before it was removed): the real `test.ts` runs under
   Node with Bolt and `WebClient` stubbed out. Time is virtual (`Date` and `setTimeout` are replaced, and an `advance`
   step fires the timers that fall due). Each scenario's steps record the Web API calls (grouped by method, order kept
   within a method), the `response_url` posts, and the exact bytes of `confessions.json` after the step. The Rust bot

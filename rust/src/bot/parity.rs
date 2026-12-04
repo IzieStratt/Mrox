@@ -1,5 +1,5 @@
 //! Replays `rust/tests/parity/scenarios.json` through the Rust bot and compares every step with what the real
-//! `test.ts` produced under Node (see `rust/tests/parity/gen.mts`). A step's text is the JSON of its Web API calls,
+//! `test.ts` produced under Node (recorded before test.ts was removed; the fixture is now maintained by hand). A step's text is the JSON of its Web API calls,
 //! its `response_url` posts and the data file's exact bytes.
 use super::*;
 use crate::config::Settings;
@@ -11,7 +11,7 @@ use std::path::PathBuf;
 
 const FIXTURE: &str = include_str!("../../tests/parity/scenarios.json");
 
-/// `calls` grouped by method, each method's calls in order, methods in sorted order (gen.mts `canon`). Calls of
+/// `calls` grouped by method, each method's calls in order, methods in sorted order (the fixture recorder `canon`). Calls of
 /// different methods that the TypeScript starts concurrently may interleave differently, so only the order within a
 /// method is compared.
 fn canon(calls: Vec<(String, Value)>) -> Value {
@@ -29,7 +29,7 @@ async fn settle() {
     }
 }
 
-/// The same normalisation as `normalize()` in gen.mts: ISO timestamps, the block id, and the random stupid lines.
+/// The same normalisation the fixture was recorded with: ISO timestamps, the block id, and the random stupid lines.
 fn normalize(text: &str, stupid: &[String]) -> String {
     static ISO: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z").unwrap());
     static BLOCK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"track_input_[0-9]+").unwrap());
