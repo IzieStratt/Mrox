@@ -1,9 +1,9 @@
-# Copy of /etc/systemd/system/mrox-update.service on the server (system-level, runs as gaypeople)
+# Copy of /etc/systemd/system/mrox-update.service on the server (system-level, runs as root)
 [Unit]
 Description=Pull latest Mrox and restart if changed
 
 [Service]
 Type=oneshot
-User=gaypeople
-WorkingDirectory=/home/gaypeople/code/mrox
-ExecStart=/home/gaypeople/code/mrox/deploy/update.sh
+User=root
+WorkingDirectory=/root/code/mrox
+ExecStart=/root/code/mrox/deploy/update.sh
