@@ -25,11 +25,11 @@ if systemctl is-active --quiet mrox-rust; then
   base=https://github.com/IzieStratt/Mrox/releases/download/rust-latest
   tmp=$(mktemp -d)
   before=$(sha256sum "$bin" 2>/dev/null | cut -d' ' -f1 || true)
-  if curl -fsSL -o "$tmp/mrox" "$base/mrox-linux-x86_64" \
-     && curl -fsSL -o "$tmp/mrox.sha256" "$base/mrox-linux-x86_64.sha256" \
-     && (cd "$tmp" && sha256sum -c --quiet mrox.sha256); then
+  if curl -fsSL -o "$tmp/mrox-linux-x86_64" "$base/mrox-linux-x86_64" \
+     && curl -fsSL -o "$tmp/mrox-linux-x86_64.sha256" "$base/mrox-linux-x86_64.sha256" \
+     && (cd "$tmp" && sha256sum -c --quiet mrox-linux-x86_64.sha256); then
     mkdir -p "$(dirname "$bin")"
-    install -m 755 "$tmp/mrox" "$bin"
+    install -m 755 "$tmp/mrox-linux-x86_64" "$bin"
     [ "$(sha256sum "$bin" | cut -d' ' -f1)" != "$before" ] && restart=1
   else
     echo "could not fetch a verified binary from $base; keeping the running binary"
