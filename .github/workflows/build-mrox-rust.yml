@@ -1,17 +1,36 @@
 name: build-mrox-rust
 
-# Builds rust/ on every push that touches it, and on demand.
+# Tests and builds rust/ on every push that touches it, and on demand.
+# The release is published only after the tests pass.
 on:
   push:
     branches: [main]
     paths: ['rust/**', '.github/workflows/build-mrox-rust.yml']
+  pull_request:
+    paths: ['rust/**']
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Test
+        working-directory: rust
+        run: cargo test --locked
+
   build:
+    needs: test
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +51,7 @@ jobs:
           sha256sum mrox-linux-x86_64 > mrox-linux-x86_64.sha256
 
       - name: Publish to rust-latest release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
