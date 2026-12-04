@@ -1,5 +1,6 @@
-# Copy of the Rust unit (system-level, runs as root). Same user, paths and env file as mrox.service; ExecStart
-# runs the release binary built in rust/. Run this unit or mrox.service, never both (see README "Switching to Rust").
+# Mrox Rust bot. Installed to /etc/systemd/system by deploy/install.sh.
+# ExecStartPre fetches the release binary if it is missing or stale (a failed fetch is ignored,
+# so a reboot without network still starts whatever binary is already on disk).
 [Unit]
 Description=Mrox confession tracker bot (Rust)
 After=network-online.target
@@ -10,6 +11,7 @@ Type=simple
 User=root
 WorkingDirectory=/root/code/mrox
 EnvironmentFile=/root/code/mrox/.env
+ExecStartPre=-/root/code/mrox/deploy/fetch-binary.sh
 ExecStart=/root/code/mrox/rust/target/release/mrox
 Restart=on-failure
 RestartSec=5
