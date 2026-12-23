@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 bin=rust/target/release/mrox
-asset=mrox-linux-x86_64
+asset=mrox-linux-$(uname -m)
 base=https://github.com/IzieStratt/Mrox/releases/download/rust-latest
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

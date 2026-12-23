@@ -17,7 +17,7 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -31,15 +31,25 @@ jobs:
 
   build:
     needs: test
-    runs-on: ubuntu-24.04
+    # Built in a pinned Debian image (the server's), for both kinds of host, so neither the binary's glibc nor the
+    # build depends on which runners GitHub still offers.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: rust:1.98.0-trixie
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@v7
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
+          prefix-key: v1-rust-trixie
 
       - name: Build release binary
         working-directory: rust
@@ -47,15 +57,32 @@ jobs:
 
       - name: Package binary and checksum
         run: |
-          cp rust/target/release/mrox mrox-linux-x86_64
-          sha256sum mrox-linux-x86_64 > mrox-linux-x86_64.sha256
+          cp rust/target/release/mrox mrox-linux-${{ matrix.arch }}
+          sha256sum mrox-linux-${{ matrix.arch }} > mrox-linux-${{ matrix.arch }}.sha256
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mrox-${{ matrix.arch }}
+          path: mrox-linux-${{ matrix.arch }}*
+          retention-days: 1
+
+  publish:
+    needs: build
+    # x86_64 is what the server runs: publish whatever built, even if the other architecture failed
+    if: ${{ !cancelled() && needs.build.result != 'skipped' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mrox-*
+          merge-multiple: true
 
       - name: Publish to rust-latest release
-        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release view rust-latest >/dev/null 2>&1 || \
             gh release create rust-latest --prerelease --title "mrox Rust (latest)" \
               --notes "Latest release build of rust/ from main."
-          gh release upload rust-latest mrox-linux-x86_64 mrox-linux-x86_64.sha256 --clobber
+          gh release upload rust-latest mrox-linux-* --clobber
