@@ -743,3 +743,21 @@ async fn djungelskog_ids_are_tracked_apart_and_dm_on_decision() {
     h.bot.handle_input("untrack dj79", ALLOWED).unwrap();
     assert_eq!(read_data(&h), json!([]));
 }
+
+#[tokio::test(start_paused = true)]
+async fn bare_small_numbers_are_djungelskog_posts() {
+    let h = harness("[]", |_| {});
+    // Slack won't list the channel (Mrox is not in it): the number alone decides.
+    h.fake.fail("conversations.members", "channel_not_found");
+    assert_eq!(h.bot.add_dj_prefix("79", ALLOWED).await.unwrap(), "dj79");
+    h.fake.reply("conversations.members", json!({"ok": true, "members": [ALLOWED]}));
+    assert_eq!(h.bot.add_dj_prefix(" #80 ", ALLOWED).await.unwrap(), "dj80");
+    h.fake.reply("conversations.members", json!({"ok": true, "members": ["U1"]}));
+    assert_eq!(h.bot.add_dj_prefix("81", ALLOWED).await.unwrap(), "81");
+    assert_eq!(h.bot.add_dj_prefix("40289", ALLOWED).await.unwrap(), "40289");
+    assert_eq!(h.bot.add_dj_prefix("dj 79", ALLOWED).await.unwrap(), "dj 79");
+
+    h.bot.handle_input("dj79", ALLOWED).unwrap();
+    assert_eq!(h.bot.add_dj_prefix("untrack 79", ALLOWED).await.unwrap(), "untrack dj79");
+    assert_eq!(h.bot.add_dj_prefix("untrack 82", ALLOWED).await.unwrap(), "untrack 82");
+}

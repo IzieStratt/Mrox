@@ -740,6 +740,39 @@ impl<S: Slack> Bot<S> {
         self.slack.respond(url, json!({"text": text})).await.map_err(|e| e.to_string())
     }
 
+    /// Lets `79` or `untrack 79` mean djungelskog's post without typing `dj`. Its numbers are small and Owl's are far
+    /// larger. A small number stays a confession if it is already tracked as one, or if Slack says the user is not in
+    /// the lgbtq space.
+    async fn add_dj_prefix(&self, input: &str, user: &str) -> Result<String, String> {
+        static BARE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^((?i:untrack)\s+)?#?\s*([0-9]+)$").unwrap());
+        let Some(c) = BARE.captures(input.trim()) else { return Ok(input.to_string()) };
+        let number = &c[2];
+        if !number.parse::<u64>().is_ok_and(|n| n < self.cfg.dj_bare_limit) || self.store.find(number)?.is_some() {
+            return Ok(input.to_string());
+        }
+        let dj = format!("dj{number}");
+        if c.get(1).is_some() {
+            return Ok(if self.store.find(&dj)?.is_some() { format!("untrack {dj}") } else { input.to_string() });
+        }
+        Ok(if self.in_dj_channel(user).await == Some(false) { input.to_string() } else { dj })
+    }
+
+    /// Whether `user` is in the lgbtq space. `None` when Slack won't say, e.g. because Mrox is not in that channel.
+    async fn in_dj_channel(&self, user: &str) -> Option<bool> {
+        let mut params = json!({"channel": self.cfg.dj_post_channel, "limit": 1000});
+        loop {
+            let res = self.call("conversations.members", params.clone()).await.ok()?;
+            if res.get("members")?.as_array()?.iter().any(|m| m.as_str() == Some(user)) {
+                return Some(true);
+            }
+            let next = res.get("response_metadata").and_then(|m| m.get("next_cursor")).and_then(Value::as_str).unwrap_or("");
+            if next.is_empty() {
+                return Some(false);
+            }
+            params["cursor"] = json!(next);
+        }
+    }
+
     /// `app.command("/mrox")`: the command is acked by the socket layer before this runs.
     pub async fn on_command(&self, payload: &Value) -> Result<(), String> {
         let user = payload.get("user_id").and_then(Value::as_str).unwrap_or("");
@@ -749,7 +782,8 @@ impl<S: Slack> Bot<S> {
             let msg = self.msgs.t("not_allowed", &[])?;
             return self.respond(url, &msg).await;
         }
-        let Reply { text: reply, lookback } = self.handle_input(text, user)?;
+        let input = self.add_dj_prefix(text, user).await?;
+        let Reply { text: reply, lookback } = self.handle_input(&input, user)?;
         self.alongside(lookback, self.respond(url, &reply)).await
     }
 
@@ -769,7 +803,8 @@ impl<S: Slack> Bot<S> {
             return Ok(());
         }
         let Reply { text, lookback } = if self.is_allowed(user) {
-            self.handle_input(&value, user)?
+            let input = self.add_dj_prefix(&value, user).await?;
+            self.handle_input(&input, user)?
         } else {
             Reply::plain(self.msgs.t("not_allowed", &[])?)
         };

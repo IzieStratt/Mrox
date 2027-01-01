@@ -53,6 +53,8 @@ async fn run_scenario(sc: &Value, stupid: &[String]) -> Vec<String> {
     let config = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("config.yaml");
 
     let mut cfg = Settings::defaults(data_file.clone(), config.clone());
+    // The TypeScript bot had no bare djungelskog numbers, and its scenarios use tiny confession ids.
+    cfg.dj_bare_limit = 0;
     cfg.restrict_to_user = sc["restrict"].as_bool().unwrap_or(true);
     cfg.verify_id_in_status = sc["verify"].as_bool().unwrap_or(false);
     cfg.user_token = sc["userToken"].as_bool().unwrap_or(false).then(|| "xoxp-test".to_string());

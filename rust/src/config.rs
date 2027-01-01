@@ -31,6 +31,9 @@ pub struct Settings {
     pub dj_log_channel: String,
     pub dj_post_channel: String,
     pub dj_bot_id: String,
+    /// A number typed without `dj` is a djungelskog post when it is below this (Owl's are well past it). 0 turns
+    /// that off.
+    pub dj_bare_limit: u64,
     /// `LOGS_CHANNEL_NAME` (used in the search query). Default `confessions-log`.
     pub logs_channel_name: String,
     /// `SLACK_USER_TOKEN`: optional user token with search:read. Without it the status search is skipped.
@@ -73,6 +76,7 @@ impl Settings {
             dj_log_channel: env("DJ_LOG_CHANNEL", "C0C48TFTF7A"),
             dj_post_channel: env("DJ_POST_CHANNEL", "GBVMZ7DJ4"),
             dj_bot_id: env("DJ_BOT_ID", "B0C3E0DDND8"),
+            dj_bare_limit: 10_000,
             logs_channel_name: env("LOGS_CHANNEL_NAME", "confessions-log"),
             user_token: env_opt("SLACK_USER_TOKEN"),
             workspace_domain: env("WORKSPACE_DOMAIN", "hackclub.enterprise.slack.com"),
@@ -102,6 +106,7 @@ impl Settings {
             dj_log_channel: "C0C48TFTF7A".into(),
             dj_post_channel: "GBVMZ7DJ4".into(),
             dj_bot_id: "B0C3E0DDND8".into(),
+            dj_bare_limit: 10_000,
             logs_channel_name: "confessions-log".into(),
             user_token: None,
             workspace_domain: "hackclub.enterprise.slack.com".into(),
