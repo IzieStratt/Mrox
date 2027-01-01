@@ -725,3 +725,21 @@ async fn startup_looks_up_every_open_entry_and_skips_resolved_and_pending_ones()
     advance(1).await;
     assert_eq!(h.fake.posted_texts().len(), 2);
 }
+
+#[tokio::test]
+async fn djungelskog_ids_are_tracked_apart_and_dm_on_decision() {
+    let h = harness("[]", |_| {});
+    h.bot.handle_input("dj 79", ALLOWED).unwrap();
+    assert_eq!(read_data(&h)[0]["id"], "dj79");
+    // Someone else typing the line, or Owl's channel, must not resolve it.
+    h.bot.on_message(&message(json!({"channel": "C0C48TFTF7A", "user": "U1", "text": "anon post #79 accepted"}))).await.unwrap();
+    h.bot.on_message(&owl_status("#79 approved")).await.unwrap();
+    assert_eq!(read_data(&h)[0]["resolved"], false);
+    h.fake.reply("conversations.history", json!({"ok": true, "messages": [{"bot_id": "B0C3E0DDND8", "text": "*79*: hi", "ts": "1.000002"}]}));
+    h.bot.on_message(&message(json!({"channel": "C0C48TFTF7A", "bot_id": "B0C3E0DDND8", "text": "anon post #79 accepted"}))).await.unwrap();
+    assert_eq!(read_data(&h)[0]["status"], "approved");
+    assert!(h.fake.posted_texts()[0].contains("anon post #79 got approved"));
+    assert!(h.fake.posted_texts()[0].contains("View it here"));
+    h.bot.handle_input("untrack dj79", ALLOWED).unwrap();
+    assert_eq!(read_data(&h), json!([]));
+}

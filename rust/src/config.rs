@@ -27,6 +27,10 @@ pub struct Settings {
     pub owl_bot_id: String,
     /// `OWL_USER_ID`. Default `U0C5Q89C2P4`.
     pub owl_user_id: String,
+    /// djungelskog (the lgbtq-space anon bot): the channel it logs decisions to, the channel it posts in, its bot id.
+    pub dj_log_channel: String,
+    pub dj_post_channel: String,
+    pub dj_bot_id: String,
     /// `LOGS_CHANNEL_NAME` (used in the search query). Default `confessions-log`.
     pub logs_channel_name: String,
     /// `SLACK_USER_TOKEN`: optional user token with search:read. Without it the status search is skipped.
@@ -66,6 +70,9 @@ impl Settings {
             channel_meta: env("CHANNEL_META", "C0188CY57PZ"),
             owl_bot_id: env("OWL_BOT_ID", "B0C6JPG4W0G"),
             owl_user_id: env("OWL_USER_ID", "U0C5Q89C2P4"),
+            dj_log_channel: env("DJ_LOG_CHANNEL", "C0C48TFTF7A"),
+            dj_post_channel: env("DJ_POST_CHANNEL", "GBVMZ7DJ4"),
+            dj_bot_id: env("DJ_BOT_ID", "B0C3E0DDND8"),
             logs_channel_name: env("LOGS_CHANNEL_NAME", "confessions-log"),
             user_token: env_opt("SLACK_USER_TOKEN"),
             workspace_domain: env("WORKSPACE_DOMAIN", "hackclub.enterprise.slack.com"),
@@ -92,6 +99,9 @@ impl Settings {
             channel_meta: "C0188CY57PZ".into(),
             owl_bot_id: "B0C6JPG4W0G".into(),
             owl_user_id: "U0C5Q89C2P4".into(),
+            dj_log_channel: "C0C48TFTF7A".into(),
+            dj_post_channel: "GBVMZ7DJ4".into(),
+            dj_bot_id: "B0C3E0DDND8".into(),
             logs_channel_name: "confessions-log".into(),
             user_token: None,
             workspace_domain: "hackclub.enterprise.slack.com".into(),

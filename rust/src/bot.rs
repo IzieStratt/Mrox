@@ -2,6 +2,7 @@
 //! (`findPostTs`, `resolvePostTs`, `getDenialReason`, `stupidThing`), the deferred rejection DM with its timers,
 //! and the status lookback when tracking starts. Every Slack call goes through [`Slack::call`] with the same
 //! method and parameter names as the TypeScript code.
+use crate::dj;
 use crate::config::{Messages, Settings, HISTORY_SCAN_LIMIT, PRIVACY_POLICY_URL, RETENTION_MS};
 use crate::js::{self, date_ms, iso_from_ms, js_min, js_string, str_eq, timeout_delay_ms, truthy, Clock};
 use crate::slack::socket::Dispatch;
@@ -153,6 +154,15 @@ impl<S: Slack> Bot<S> {
 
     /// `handleInput`: runs a "/mrox"-style input (an id, or an untrack command) for a user and returns the reply.
     pub fn handle_input(&self, input: &str, user: &str) -> Result<Reply, String> {
+        if let Some(id) = dj::parse_id(input) {
+            return self.track_confession(&id, user);
+        }
+        let trimmed = js::trim(input);
+        if let Some(id) = trimmed.get(..8).filter(|c| c.eq_ignore_ascii_case("untrack ")).and_then(|_| dj::parse_id(&trimmed[8..])) {
+            let vars = [("confessionID", id.clone())];
+            let key = if self.store.untrack(&id, user)? { "untracked" } else { "untrack_missing" };
+            return Ok(Reply::plain(self.msgs.t(key, &vars)?));
+        }
         if let Some(un) = parse_untrack(input) {
             if let Some(n) = un.below {
                 let count = self.store.untrack_below(n, user)?;
@@ -499,7 +509,56 @@ impl<S: Slack> Bot<S> {
         Ok(true)
     }
 
+    /// Acts on one djungelskog decision for a tracked `dj<n>` entry. It logs nothing on undo, so the first decision
+    /// seen is the one the tracker gets told, and nothing is ever posted back to its channels.
+    async fn dj_status(&self, id: &str, accepted: bool) -> Result<(), String> {
+        let Some(post) = self.store.find(id)? else { return Ok(()) };
+        if truthy(post.get("resolved")) {
+            return Ok(());
+        }
+        self.store.set_resolved(id, if accepted { "approved" } else { "rejected" })?;
+        let number = id.trim_start_matches("dj").to_string();
+        let text = if accepted {
+            let channel = self.cfg.dj_post_channel.clone();
+            // The link needs Mrox in the post channel; without it the DM goes out with no link.
+            let link = self.find_dj_post_ts(&number).await.map(|ts| format!(" <{}|View it here>", self.link(&channel, &ts))).unwrap_or_default();
+            self.msgs.t("dj_approved", &[("confessionID", number), ("channel", channel), ("link", link)])?
+        } else {
+            self.msgs.t("dj_rejected", &[("confessionID", number)])?
+        };
+        self.dm(&js_string(post.get("userId")), &text).await;
+        Ok(())
+    }
+
+    async fn find_dj_post_ts(&self, number: &str) -> Option<String> {
+        match self.call("conversations.history", json!({"channel": self.cfg.dj_post_channel, "limit": 200})).await {
+            Ok(res) => res.get("messages")?.as_array()?.iter()
+                .find(|m| str_eq(m.get("bot_id"), &self.cfg.dj_bot_id) && m.get("text").and_then(Value::as_str).is_some_and(|t| dj::is_post(t, number)))
+                .and_then(|m| m.get("ts")?.as_str().map(str::to_string)),
+            Err(e) => {
+                eprintln!("djungelskog post lookup failed: {e}");
+                None
+            }
+        }
+    }
+
+    /// Catches a decision made before the id was tracked, or while the bot was down. Newest first.
+    async fn dj_lookback(&self, id: &str) -> Result<(), String> {
+        let res = self.call("conversations.history", json!({"channel": self.cfg.dj_log_channel, "limit": 200})).await?;
+        let found = res.get("messages").and_then(Value::as_array).into_iter().flatten()
+            .filter(|m| str_eq(m.get("bot_id"), &self.cfg.dj_bot_id))
+            .filter_map(|m| m.get("text").and_then(Value::as_str).and_then(dj::parse_status))
+            .find(|(found, _)| found == id);
+        match found {
+            Some((_, accepted)) => self.dj_status(id, accepted).await,
+            None => Ok(()),
+        }
+    }
+
     async fn lookback(&self, id: &str) -> Result<(), String> {
+        if id.starts_with("dj") {
+            return self.dj_lookback(id).await;
+        }
         if self.search_status(id).await {
             return Ok(());
         }
@@ -579,6 +638,15 @@ impl<S: Slack> Bot<S> {
         }
 
         let Some(channel) = channel else { return Ok(()) };
+        if channel == self.cfg.dj_log_channel {
+            // Only djungelskog itself; a new message, not an edit.
+            if str_eq(bot_id, &self.cfg.dj_bot_id) && !str_eq(subtype, "message_changed") {
+                if let Some((id, accepted)) = dj::parse_status(&text) {
+                    return self.dj_status(&id, accepted).await;
+                }
+            }
+            return Ok(());
+        }
         if channel != logs {
             return Ok(());
         }

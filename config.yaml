@@ -28,6 +28,10 @@ messages:
   unapproved: ":uuh: Your confession #{confessionID} was unapproved and the thread has been nuked."
   rejected: ":neocat_sad: Your confession #{confessionID} was denied. Reason (will be blank if none was provided): {reason}{link}"
 
+  # djungelskog (the lgbtq-space anon bot): track with `/mrox dj {number}`.
+  dj_approved: ":yay: Your anon post #{confessionID} got approved for <#{channel}>!{link}"
+  dj_rejected: ":neocat_sad: Your lgbtq-space anon post #{confessionID} was rejected."
+
   # Posted in #confession-logs when a status arrives for an already-resolved
   # confession (something that "shouldn't be possible"). One picked at random.
   stupid_lines:
